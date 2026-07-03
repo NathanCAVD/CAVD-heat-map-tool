@@ -3,7 +3,264 @@
 <head>
 <meta charset="UTF-8">
 <title>CAVD Outdoor Coverage Planner</title>
-<script src="products.js"></script>
+<script>
+// CAVD Outdoor Coverage Planner — Origin Acoustics outdoor product database
+//
+// Specs pulled from Origin Acoustics / Ambisonic Systems published datasheets (July 2026).
+// Fields marked est:true are NOT published by Origin — they are engineering estimates
+// and are flagged "est." in the app UI. Verify against Origin before client-facing use.
+//
+// sens        = sensitivity, dB @ 2.83V/1m (treated as dB @ 1W/1m for the 8Ω model)
+// dispersion  = nominal horizontal coverage angle in degrees (360 = omni)
+// taps        = selectable drive levels in watts. Published 70/100V transformer taps
+//               where they exist; "8Ω" entries use rated/recommended amplifier power.
+// maxSpl      = rated maximum SPL @ 1m (continuous) where published.
+//
+// This is inlined directly into index.html (rather than loaded from products.js) so the
+// file works as a single standalone upload — no risk of leaving a second file behind when
+// sharing/hosting it. products.js in the project folder is kept as the same content in an
+// easier-to-edit standalone form; copy changes across when you update product specs.
+
+const ORIGIN_PRODUCTS = [
+
+  // ---- Landscape satellites ------------------------------------------------
+  {
+    id:'lsr40', model:'LSR40', name:'LSR40 Landscape Satellite 4"',
+    category:'Landscape Satellites', color:'#b3541e',
+    mount:'directional', dispersion:120, dispersionNote:'120° conical',
+    sens:85, sensEst:false,
+    taps:[ {label:'70V — 50W', watts:50}, {label:'8Ω — 50W RMS', watts:50} ],
+    maxSpl:102,
+    notes:'Ribbon tweeter + 3.5" woofer. Six-wire pigtail, prewired 70V.'
+  },
+  {
+    id:'lsr60', model:'LSR60', name:'LSR60 Landscape Satellite 5.25"',
+    category:'Landscape Satellites', color:'#c9762b',
+    mount:'directional', dispersion:110, dispersionNote:'110° H × 80° V',
+    sens:88, sensEst:false,
+    taps:[ {label:'70V — 75W', watts:75}, {label:'8Ω — 75W RMS', watts:75} ],
+    maxSpl:106,
+    notes:'2.8" planar ribbon + 5.25" glass-fibre woofer.'
+  },
+  {
+    id:'lsr80', model:'LSR80', name:'LSR80 Landscape Satellite 6"',
+    category:'Landscape Satellites', color:'#e08a3c',
+    mount:'directional', dispersion:100, dispersionNote:'100° H × 60° V',
+    sens:89, sensEst:false,
+    taps:[ {label:'70V — 100W', watts:100}, {label:'8Ω — 100W RMS', watts:100} ],
+    maxSpl:109,
+    notes:'3.1" planar ribbon + 6" glass-fibre woofer. Largest LSR satellite.'
+  },
+  {
+    id:'ls44', model:'LS44', name:'LS44 Seasons Landscape Satellite 4.5"',
+    category:'Landscape Satellites', color:'#8a6d3b',
+    mount:'directional', dispersion:110, dispersionNote:'wide conical (not published)', dispersionEst:true,
+    sens:87, sensEst:true,
+    taps:[ {label:'70V — 30W', watts:30}, {label:'70V — 15W', watts:15}, {label:'70V — 7.5W', watts:7.5}, {label:'70V — 3.75W', watts:3.75}, {label:'8Ω — 50W RMS', watts:50} ],
+    maxSpl:null,
+    notes:'4.5" poly woofer, 0.75" titanium tweeter. 80Hz–20kHz.'
+  },
+  {
+    id:'ls64', model:'LS64', name:'LS64 Seasons Landscape Satellite 6"',
+    category:'Landscape Satellites', color:'#a07d2f',
+    mount:'directional', dispersion:110, dispersionNote:'wide conical (not published)', dispersionEst:true,
+    sens:88, sensEst:true,
+    taps:[ {label:'70V — 50W', watts:50}, {label:'70V — 25W', watts:25}, {label:'70V — 12.5W', watts:12.5}, {label:'70V — 6.25W', watts:6.25}, {label:'8Ω — 50W RMS', watts:50} ],
+    maxSpl:null,
+    notes:'6" poly woofer + passive radiator, 1" titanium tweeter. 60Hz–20kHz.'
+  },
+  {
+    id:'as4sat', model:'AS4SAT', name:'AS4SAT Acoustic Landscape Satellite Pair ⚠ POWER/SENS UNCONFIRMED',
+    category:'Landscape Satellites', color:'#6e7f4f',
+    mount:'directional', dispersion:70, dispersionNote:'70° (confirmed with Nathan)', dispersionEst:false,
+    sens:87, sensEst:true,
+    taps:[ {label:'Power handling not confirmed — verify with Origin before use', watts:15, est:true} ],
+    maxSpl:null,
+    notes:'AS4SAT is an expansion pair (2×) of 4" satellites for the AS41SYS system (which is 4× satellites + 1 in-ground sub). Confirmed: 4" driver, 8Ω impedance (matches the AS41 satellites), 70° dispersion. STILL UNCONFIRMED: per-satellite sensitivity and power handling in watts — needed to compute real SPL numbers, currently a placeholder. Please confirm these two figures with Origin before using this product in a live quote.'
+  },
+
+  // ---- Bollards --------------------------------------------------------------
+  {
+    id:'alsb106k', model:'ALSB106K', name:'ALSB106K Hex Bollard 10"',
+    category:'Bollards', color:'#2f5d46',
+    mount:'omni', dispersion:360, dispersionNote:'360° conical ribbon',
+    sens:89, sensEst:true,
+    taps:[ {label:'70/100V — 100W (midrange)', watts:100}, {label:'LoZ — 100W (midrange)', watts:100} ],
+    maxSpl:null,
+    notes:'10" burial sub + 6.5" mid + 1" conical ribbon. Coverage modelled on the mid/tweeter section. Requires Origin PRO amp DSP profile.'
+  },
+  {
+    id:'alsb106', model:'ALSB106RD/SQ', name:'ALSB106 RD/SQ Bollard 10"',
+    category:'Bollards', color:'#3f6b4f',
+    mount:'omni', dispersion:360, dispersionNote:'360° (180° insert available)',
+    sens:89, sensEst:true,
+    taps:[ {label:'70V — 100W', watts:100}, {label:'70V — 50W', watts:50}, {label:'8Ω — 100W RMS', watts:100} ],
+    maxSpl:null,
+    notes:'10" burial sub + 6.5" mid + 1" conical ribbon tweeter. Round or square sleeve. Select 180° dispersion below if using the insert.'
+  },
+  {
+    id:'alsb85', model:'ALSB85', name:'ALSB85 Hex Bollard 8"',
+    category:'Bollards', color:'#4d7d5c',
+    mount:'omni', dispersion:360, dispersionNote:'360° conical ribbon',
+    sens:88, sensEst:true,
+    taps:[ {label:'70/100V — 50W (midrange)', watts:50}, {label:'LoZ — 50W (midrange)', watts:50} ],
+    maxSpl:null,
+    notes:'8" burial sub + 5.25" mid + 1" conical ribbon.'
+  },
+  {
+    id:'alsb64', model:'ALSB64', name:'ALSB64 Hex Bollard 6"',
+    category:'Bollards', color:'#5f8f6d',
+    mount:'omni', dispersion:360, dispersionNote:'360° conical ribbon',
+    sens:87, sensEst:true,
+    taps:[ {label:'70/100V — 50W (midrange)', watts:50}, {label:'LoZ — 50W (midrange)', watts:50} ],
+    maxSpl:null,
+    notes:'6.5" burial sub + 4.5" mid + 1" conical ribbon. Smallest hex bollard.'
+  },
+  {
+    id:'lsb64', model:'LSB64', name:'LSB64 Seasons Bollard 6.5"',
+    category:'Bollards', color:'#77a37f',
+    mount:'omni', dispersion:360, dispersionNote:'360° (180° insert available)',
+    sens:88, sensEst:true,
+    taps:[ {label:'70V — 50W', watts:50}, {label:'70V — 25W', watts:25}, {label:'8Ω — 60W RMS', watts:60} ],
+    maxSpl:null,
+    notes:'6.5" burial sub + 4.5" down-firing mid + 1" PEI tweeter over acoustic lens.'
+  },
+
+  // ---- Burial subwoofers -----------------------------------------------------
+  {
+    id:'12bpig', model:'12BP-IG', name:'12BP-IG Burial Subwoofer 12"',
+    category:'Burial Subwoofers', color:'#2b5fa8',
+    mount:'omni', dispersion:360, dispersionNote:'omni (LF)',
+    sens:93, sensEst:false,
+    taps:[ {label:'70V — 300W', watts:300}, {label:'8Ω — 1000W (recommended amp min)', watts:1000}, {label:'8Ω — 2000W (recommended amp max)', watts:2000} ],
+    maxSpl:123,
+    notes:'Bandpass in-ground sub, 28–140Hz. 8Ω or 70V (300W toroidal transformer) versions.'
+  },
+  {
+    id:'10bpig', model:'10BP-IG', name:'10BP-IG Burial Subwoofer 10"',
+    category:'Burial Subwoofers', color:'#3a72b8',
+    mount:'omni', dispersion:360, dispersionNote:'omni (LF)',
+    sens:93, sensEst:false,
+    taps:[ {label:'70V — 300W', watts:300}, {label:'8Ω — 100W (recommended amp min)', watts:100}, {label:'8Ω — 600W (recommended amp max)', watts:600} ],
+    maxSpl:117,
+    notes:'Compact bandpass in-ground sub, 32–200Hz.'
+  },
+  {
+    id:'s11bp', model:'S11BP', name:'S11BP Burial Subwoofer 11"',
+    category:'Burial Subwoofers', color:'#4a85c8',
+    mount:'omni', dispersion:360, dispersionNote:'omni (LF)',
+    sens:90, sensEst:false,
+    taps:[ {label:'70V — 200W (2×100W)', watts:200}, {label:'8Ω — 400W (2×200W AES)', watts:400} ],
+    maxSpl:113,
+    notes:'Dual voice coil vertical sub, 41–150Hz. Partial burial or hardscape.'
+  },
+  {
+    id:'osub12', model:'OSUB12', name:'OSUB12 Seasons Burial Sub 12"',
+    category:'Burial Subwoofers', color:'#5b98d8',
+    mount:'omni', dispersion:360, dispersionNote:'omni (LF)',
+    sens:90, sensEst:true,
+    taps:[ {label:'70V — 300W', watts:300}, {label:'8Ω — 300W', watts:300} ],
+    maxSpl:null,
+    notes:'12" poly woofer, 23–100Hz. Buried with only tune port exposed.'
+  },
+  {
+    id:'osub10', model:'OSUB10', name:'OSUB10 Seasons Burial Sub 10"',
+    category:'Burial Subwoofers', color:'#6ca7e2',
+    mount:'omni', dispersion:360, dispersionNote:'omni (LF)',
+    sens:90, sensEst:true,
+    taps:[ {label:'70V — 300W', watts:300}, {label:'8Ω — 300W', watts:300} ],
+    maxSpl:null,
+    notes:'10" poly woofer, 32–100Hz.'
+  },
+  {
+    id:'osub10p', model:'OSUB10P', name:'OSUB10P Shallow Burial Sub 10"',
+    category:'Burial Subwoofers', color:'#7db4ea',
+    mount:'omni', dispersion:360, dispersionNote:'omni (LF)',
+    sens:89, sensEst:true,
+    taps:[ {label:'70V — 150W', watts:150}, {label:'8Ω — 150W', watts:150} ],
+    maxSpl:null,
+    notes:'Shallow-profile variant of the OSUB10 for planters/hardscape, 32–100Hz.'
+  },
+  {
+    id:'osub8', model:'OSUB8', name:'OSUB8 Seasons Burial Sub 8"',
+    category:'Burial Subwoofers', color:'#8ec1f0',
+    mount:'omni', dispersion:360, dispersionNote:'omni (LF)',
+    sens:88, sensEst:true,
+    taps:[ {label:'70V — 100W', watts:100}, {label:'8Ω — 100W', watts:100} ],
+    maxSpl:null,
+    notes:'8" poly woofer, 39–100Hz.'
+  },
+
+  // ---- Rock speakers ----------------------------------------------------------
+  {
+    id:'osr85', model:'OSR85', name:'OSR85 Rock Speaker 8"',
+    category:'Rock Speakers', color:'#8a7256',
+    mount:'directional', dispersion:100, dispersionNote:'wide front-firing (not published)', dispersionEst:true,
+    sens:88, sensEst:true,
+    taps:[ {label:'70V — 60W', watts:60}, {label:'70V — 30W', watts:30}, {label:'70V — 15W', watts:15}, {label:'70V — 7.5W', watts:7.5}, {label:'8Ω — 50W RMS', watts:50} ],
+    maxSpl:null,
+    notes:'8" poly woofer + 1" titanium tweeter in stone-effect enclosure. 40Hz–20kHz.'
+  },
+  {
+    id:'osr65', model:'OSR65', name:'OSR65 Rock Speaker 6"',
+    category:'Rock Speakers', color:'#9d8468',
+    mount:'directional', dispersion:100, dispersionNote:'wide front-firing (not published)', dispersionEst:true,
+    sens:87, sensEst:true,
+    taps:[ {label:'70V — 30W', watts:30}, {label:'70V — 15W', watts:15}, {label:'70V — 7.5W', watts:7.5}, {label:'70V — 3.7W', watts:3.7}, {label:'8Ω — 50W RMS', watts:50} ],
+    maxSpl:null,
+    notes:'6" poly woofer + 1" titanium tweeter. 50Hz–20kHz.'
+  },
+  {
+    id:'osr8sub', model:'OSR8SUB', name:'OSR8SUB Rock Subwoofer',
+    category:'Rock Speakers', color:'#b09678',
+    mount:'omni', dispersion:360, dispersionNote:'omni (LF)',
+    sens:88, sensEst:true,
+    taps:[ {label:'70V — 30W', watts:30}, {label:'70V — 15W', watts:15}, {label:'70V — 7.5W', watts:7.5}, {label:'70V — 3.7W', watts:3.7}, {label:'8Ω — 60W RMS', watts:60} ],
+    maxSpl:null,
+    notes:'Rock-style passive sub. 35Hz–150Hz.'
+  },
+
+  // ---- Surface mount / patio ----------------------------------------------------
+  {
+    id:'os80', model:'OS80', name:'OS80 Surface Mount 8"',
+    category:'Surface Mount / Patio', color:'#5a4d8c',
+    mount:'directional', dispersion:70, dispersionNote:'70° H × 70° V',
+    sens:87, sensEst:false,
+    taps:[ {label:'8Ω — 60W continuous (pink noise)', watts:60}, {label:'8Ω — 120W program', watts:120} ],
+    maxSpl:108,
+    notes:'8" IMPP woofer + 1" aluminium tweeter, IPX4. On-wall, black or white. 8Ω only.'
+  },
+  {
+    id:'os60dt', model:'OS60DT', name:'OS60DT Surface Mount 6.5" (dual tweeter)',
+    category:'Surface Mount / Patio', color:'#6b5da0',
+    mount:'directional', dispersion:100, dispersionNote:'100° H × 50° V',
+    sens:88, sensEst:false,
+    taps:[ {label:'8Ω — 40W continuous (pink noise)', watts:40}, {label:'8Ω — 80W program', watts:80} ],
+    maxSpl:106,
+    notes:'Single-speaker stereo (dual tweeter). IPX4, black or white. 8Ω only.'
+  },
+  {
+    id:'os60', model:'OS60', name:'OS60 Surface Mount 6.5"',
+    category:'Surface Mount / Patio', color:'#7c6eb4',
+    mount:'directional', dispersion:100, dispersionNote:'100° H × 50° V',
+    sens:85, sensEst:false,
+    taps:[ {label:'8Ω — 40W continuous (pink noise)', watts:40}, {label:'8Ω — 80W program', watts:80} ],
+    maxSpl:104,
+    notes:'6.5" IMPP woofer + 1" aluminium tweeter, IPX4. 8Ω only.'
+  },
+  {
+    id:'os50', model:'OS50', name:'OS50 Surface Mount 5.25"',
+    category:'Surface Mount / Patio', color:'#8d80c6',
+    mount:'directional', dispersion:100, dispersionNote:'100° H × 50° V',
+    sens:84, sensEst:false,
+    taps:[ {label:'8Ω — 30W continuous (pink noise)', watts:30}, {label:'8Ω — 60W program', watts:60} ],
+    maxSpl:103,
+    notes:'5.25" IMPP woofer + 1" aluminium tweeter, IPX4. 8Ω only.'
+  },
+];
+
+if (typeof window !== 'undefined') window.ORIGIN_PRODUCTS = ORIGIN_PRODUCTS;
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
