@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CAVD Outdoor Coverage Planner</title>
+<script src="products.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}</script>
+<style>
+  :root{
+    --ink:#1a1f1c;
+    --paper:#f6f5f0;
+    --line:#d8d5c8;
+    --accent:#3f6b4f;
+    --accent2:#c9762b;
+    --panel:#ffffff;
+    --muted:#6b6a62;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Segoe UI',ui-sans-serif,system-ui,sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+  }
+  header{
+    padding:14px 24px;
+    border-bottom:2px solid var(--ink);
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  header h1{font-size:19px;margin:0;letter-spacing:0.02em;}
+  header .sub{font-size:12.5px;color:var(--muted);}
+  .layout{
+    display:grid;
+    grid-template-columns:320px 1fr;
+    min-height:calc(100vh - 58px);
+  }
+  .panel{
+    background:var(--panel);
+    border-right:2px solid var(--ink);
+    padding:14px 16px;
+    overflow-y:auto;
+    max-height:calc(100vh - 58px);
+  }
+  .panel h2{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color:var(--muted);
+    margin:18px 0 8px;
+    border-bottom:1px solid var(--line);
+    padding-bottom:4px;
+  }
+  .panel h2:first-child{margin-top:0;}
+  .step{
+    font-size:12.5px;line-height:1.5;
+    background:#f0efe8;border:1px solid var(--line);
+    border-radius:6px;padding:9px 11px;margin-bottom:8px;
+  }
+  button{
+    font-family:inherit;font-size:13px;cursor:pointer;
+    border-radius:5px;border:1px solid var(--ink);
+    background:var(--panel);padding:7px 10px;
+    transition:transform .05s ease;
+  }
+  button:hover{background:#eee;}
+  button:active{transform:scale(0.97);}
+  button.primary{background:var(--accent);color:white;border-color:var(--accent);}
+  button.primary:hover{background:#345940;}
+  button.ghost{background:transparent;}
+  button:disabled{opacity:0.4;cursor:not-allowed;}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;}
+  .row button{flex:1;}
+  select, input[type=number], input[type=text]{
+    font-family:inherit;font-size:13px;padding:6px 8px;
+    border:1px solid #b9b6a8;border-radius:5px;background:white;width:100%;
+  }
+  label{font-size:11.5px;color:var(--muted);display:block;margin:8px 0 3px;}
+  details.cat{border:1px solid var(--line);border-radius:6px;margin-bottom:6px;background:#fbfaf6;}
+  details.cat summary{
+    cursor:pointer;padding:7px 10px;font-size:12px;font-weight:600;
+    letter-spacing:.02em;user-select:none;
+  }
+  details.cat .cat-body{padding:4px 8px 8px;}
+  .product-btn{
+    display:block;width:100%;text-align:left;
+    margin-bottom:5px;padding:6px 9px;font-size:12px;
+    border-color:var(--line);
+  }
+  .product-btn .swatch{
+    display:inline-block;width:10px;height:10px;border-radius:50%;
+    margin-right:7px;vertical-align:middle;
+  }
+  .product-btn.active{border-width:2px;font-weight:600;}
+  .est{
+    display:inline-block;background:#c9762b;color:white;
+    font-size:9px;padding:1px 4px;border-radius:3px;
+    vertical-align:middle;margin-left:4px;letter-spacing:.03em;
+  }
+  .spec-box{
+    font-size:12px;line-height:1.6;
+    border:1px solid var(--line);border-radius:6px;
+    padding:9px 11px;margin-top:8px;background:#fbfaf6;
+  }
+  .spec-box .spec-name{font-weight:600;font-size:12.5px;}
+  .spec-box .spec-note{color:var(--muted);font-size:11.5px;margin-top:4px;}
+  .canvas-wrap{
+    position:relative;padding:20px;
+    display:flex;align-items:flex-start;justify-content:center;
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 24px, rgba(0,0,0,0.02) 24px, rgba(0,0,0,0.02) 25px),
+      repeating-linear-gradient(90deg, transparent, transparent 24px, rgba(0,0,0,0.02) 24px, rgba(0,0,0,0.02) 25px);
+    overflow:auto;
+    max-height:calc(100vh - 58px);
+  }
+  #stage{
+    position:relative;border:2px solid var(--ink);
+    box-shadow:0 4px 18px rgba(0,0,0,0.12);
+    cursor:crosshair;background:white;
+  }
+  #stage canvas, #stage img{display:block;position:absolute;top:0;left:0;}
+  #dropHint{
+    width:760px;min-height:420px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:12px;color:var(--muted);font-size:14px;text-align:center;padding:40px;
+  }
+  #dropHint.dragover{outline:3px dashed var(--accent);outline-offset:-12px;background:#eef4ef;}
+  .badge{
+    position:absolute;top:-1px;left:-1px;background:var(--ink);color:white;
+    font-size:11px;padding:4px 8px;border-radius:0 0 6px 0;z-index:10;letter-spacing:.02em;
+    max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .legend{margin-top:12px;font-size:12px;}
+  .legend-bar{
+    height:14px;border-radius:3px;
+    background:linear-gradient(90deg,#2b3ea8,#2e8bc9,#3fae5c,#e8c93a,#e8792a,#c92e2e);
+    border:1px solid var(--ink);
+  }
+  .legend-labels{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:3px;}
+  .pt-list{font-size:12px;margin-top:4px;}
+  .pt-row{padding:7px 6px;border-radius:4px;border-bottom:1px solid var(--line);}
+  .pt-row:hover{background:#f0efe8;}
+  .pt-row .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;}
+  .pt-row-top{display:flex;justify-content:space-between;align-items:center;gap:6px;}
+  .pt-row-top .pt-name{font-weight:600;font-size:12px;}
+  .pt-row button{padding:2px 6px;font-size:11px;border-color:var(--line);flex:none;}
+  .pt-row select{font-size:11.5px;padding:3px 5px;margin-top:4px;}
+  .pt-sub{font-size:11px;color:var(--muted);margin-top:3px;}
+  .aim-row{display:flex;align-items:center;gap:6px;margin-top:4px;}
+  .aim-row input[type=range]{flex:1;accent-color:var(--accent2);}
+  .aim-row .aim-val{font-size:11px;color:var(--muted);width:34px;text-align:right;flex:none;}
+  .trim-row{display:flex;align-items:center;gap:6px;margin-top:2px;}
+  .trim-row input[type=range]{flex:1;accent-color:var(--accent);}
+  .trim-row .trim-val{font-size:11px;color:var(--muted);width:46px;text-align:right;flex:none;}
+  .aim-nudge{padding:2px 5px;font-size:10px;border-color:var(--line);flex:none;}
+  .footnote{
+    font-size:11px;color:var(--muted);line-height:1.5;
+    margin-top:16px;border-top:1px solid var(--line);padding-top:10px;
+  }
+  .calib-status{
+    font-size:12px;padding:8px 10px;border-radius:5px;
+    background:#f0efe8;border:1px solid var(--line);margin-bottom:8px;
+  }
+  .calib-status.done{background:#e9f2ec;border-color:var(--accent);color:#274c34;}
+  .calib-status.spill-ok{background:#e9f2ec;border-color:var(--accent);color:#274c34;}
+  .calib-status.spill-warn{background:#fff4e0;border-color:#c9762b;color:#7a4413;}
+  .calib-status.spill-bad{background:#fbe7e7;border-color:#c92e2e;color:#7a1f1f;font-weight:600;}
+  .restore-banner{
+    background:#fff8e6;border:1px solid #d9b23c;border-radius:6px;
+    padding:9px 11px;font-size:12px;margin-bottom:10px;line-height:1.5;
+  }
+  .restore-banner .row{margin-top:6px;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>CAVD Outdoor Coverage Planner</h1>
+  <div class="sub">Origin Acoustics outdoor range · free-field SPL estimate · not a substitute for Origin's formal design service</div>
+</header>
+
+<div class="layout">
+  <div class="panel">
+
+    <div id="restoreBanner" class="restore-banner" style="display:none;">
+      Unsaved session found from your last visit.
+      <div class="row">
+        <button class="primary" id="btnRestore">Restore</button>
+        <button class="ghost" id="btnDiscardRestore">Discard</button>
+      </div>
+    </div>
+
+    <h2>Project</h2>
+    <label>Project name</label>
+    <input type="text" id="projectName" placeholder="Project name">
+    <div class="row" style="margin-top:8px;">
+      <button id="btnSave">Save project</button>
+      <button id="btnLoad">Load project</button>
+      <button class="ghost" id="btnNew">New</button>
+    </div>
+    <input type="file" id="loadFile" accept=".json,application/json" style="display:none;">
+
+    <h2>1 · Site plan</h2>
+    <div class="step">Upload a bird's-eye site plan or garden drawing (JPG, PNG or PDF — or drag it onto the canvas). For a PDF, the first page is used.</div>
+    <div class="row">
+      <button id="btnUpload" class="primary">Upload site plan…</button>
+    </div>
+    <input type="file" id="planFile" accept="image/*,application/pdf,.pdf,.png,.jpg,.jpeg" style="display:none;">
+
+    <h2>2 · Calibrate scale</h2>
+    <div id="calibStatus" class="calib-status">Click two points on the plan whose real distance you know (e.g. a scale bar or the pool length), then enter that distance.</div>
+    <div class="row">
+      <button id="btnCalib">Set two points</button>
+    </div>
+    <div id="calibInputRow" style="display:none;">
+      <label>Real-world distance between those points (metres)</label>
+      <input type="number" id="calibDistance" min="0.1" step="0.1" placeholder="e.g. 10">
+      <div class="row" style="margin-top:6px;">
+        <button class="primary" id="btnCalibConfirm">Confirm scale</button>
+        <button class="ghost" id="btnCalibCancel">Cancel</button>
+      </div>
+    </div>
+
+    <h2>3 · Origin product library</h2>
+    <div id="productList"></div>
+    <div class="spec-box" id="specBox"></div>
+
+    <h2>4 · Place speakers</h2>
+    <div class="row">
+      <button id="btnPlace" class="primary">Click to place</button>
+      <button id="btnClearPts" class="ghost">Clear all</button>
+    </div>
+    <div class="step" style="font-size:11.5px;">Drag a placed marker to move it. Use each speaker's tap and level trim below to grow or shrink its coverage.</div>
+    <div id="ptList" class="pt-list"></div>
+
+    <h2>5 · Target &amp; display</h2>
+    <label>Target SPL in listening area (dB)</label>
+    <input type="number" id="targetSpl" value="75" step="1">
+    <div class="row" style="margin-top:6px;">
+      <button id="btnHeatOn" class="primary">Heat map on</button>
+      <button id="btnHeatOff" class="ghost">Off</button>
+    </div>
+    <label>Heat map opacity</label>
+    <input type="range" id="heatOpacity" min="30" max="220" value="150" style="width:100%;accent-color:var(--accent);">
+
+    <div class="legend">
+      <div class="legend-bar"></div>
+      <div class="legend-labels">
+        <span>Below target</span>
+        <span>≈ target</span>
+        <span>Above target</span>
+      </div>
+    </div>
+
+    <h2>6 · Property boundary <span style="font-weight:400;color:var(--muted);">(optional)</span></h2>
+    <div class="step" style="font-size:11.5px;">Mark the property line so the tool can flag if coverage is spilling into neighbouring gardens.</div>
+    <div class="row">
+      <button id="btnBoundary">Mark boundary</button>
+      <button class="ghost" id="btnBoundaryClear">Clear</button>
+    </div>
+    <div id="boundaryFinishRow" style="display:none;">
+      <div class="row">
+        <button class="primary" id="btnBoundaryFinish" disabled>Finish boundary</button>
+        <button class="ghost" id="btnBoundaryCancel">Cancel</button>
+      </div>
+    </div>
+    <div id="boundaryStatus" class="calib-status" style="display:none;"></div>
+
+    <h2>7 · Export</h2>
+    <div class="row">
+      <button id="btnExportPng">PNG image</button>
+      <button id="btnExportPdf" class="primary">PDF report</button>
+    </div>
+
+    <div class="footnote">
+      Free-field model: inverse-square law + directivity, power-summed across all placed speakers.
+      Doesn't account for reflections, walls, planting or terrain — treat as a pre-sales visual,
+      then confirm the final design with Origin/Ambisonic.
+      Specs marked <span class="est">est.</span> are not published by Origin and are estimates.
+    </div>
+  </div>
+
+  <div class="canvas-wrap">
+    <div id="stage" style="display:none;">
+      <div class="badge" id="stageBadge">CAVD Outdoor Coverage Planner</div>
+      <img id="planImg" alt="Site plan">
+      <canvas id="heatCanvas"></canvas>
+      <canvas id="pointCanvas"></canvas>
+    </div>
+    <div id="dropHint">
+      <div style="font-size:42px;">🗺️</div>
+      <div><b>Upload a site plan to begin</b><br>Drag &amp; drop an image or PDF here, or use "Upload site plan…" on the left.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const img = document.getElementById('planImg');
+const heatCanvas = document.getElementById('heatCanvas');
+const pointCanvas = document.getElementById('pointCanvas');
+const stage = document.getElementById('stage');
+const dropHint = document.getElementById('dropHint');
+const PRODUCTS = window.ORIGIN_PRODUCTS;
+
+let scale = null;          // metres per pixel (natural image px)
+let calibMode = false;
+let calibPts = [];
+let placeMode = false;
+let heatOn = true;
+let planDataUrl = null;    // current plan image as data URL (for save/export)
+let points = [];           // placed speakers
+let activeProductId = PRODUCTS[0].id;
+let boundary = [];         // finished property-boundary polygon (natural px)
+let boundaryDraft = [];    // in-progress boundary points while marking
+let boundaryMode = false;
+let boundarySpillPct = null; // % of at-target coverage falling outside the boundary
+
+function getProduct(id){ return PRODUCTS.find(p=>p.id===id); }
+function getActiveProduct(){ return getProduct(activeProductId); }
+
+/* ---------- product library UI ---------- */
+function buildProductList(){
+  const wrap = document.getElementById('productList');
+  wrap.innerHTML = '';
+  const cats = [...new Set(PRODUCTS.map(p=>p.category))];
+  cats.forEach(cat=>{
+    const det = document.createElement('details');
+    det.className = 'cat';
+    det.open = PRODUCTS.some(p=>p.category===cat && p.id===activeProductId);
+    const sum = document.createElement('summary');
+    sum.textContent = cat;
+    det.appendChild(sum);
+    const body = document.createElement('div');
+    body.className = 'cat-body';
+    PRODUCTS.filter(p=>p.category===cat).forEach(p=>{
+      const b = document.createElement('button');
+      b.className = 'product-btn' + (p.id===activeProductId?' active':'');
+      b.style.borderColor = p.id===activeProductId ? p.color : 'var(--line)';
+      b.innerHTML = `<span class="swatch" style="background:${p.color}"></span>${p.name}`;
+      b.onclick = ()=>{ activeProductId = p.id; buildProductList(); buildSpecBox(); };
+      body.appendChild(b);
+    });
+    det.appendChild(body);
+    wrap.appendChild(det);
+  });
+}
+
+function buildSpecBox(){
+  const p = getActiveProduct();
+  const est = f => f ? ' <span class="est">est.</span>' : '';
+  document.getElementById('specBox').innerHTML = `
+    <div class="spec-name"><span class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${p.color};margin-right:6px;"></span>${p.name}</div>
+    Sensitivity: <b>${p.sens} dB</b> @2.83V/1m${est(p.sensEst)}<br>
+    Coverage: <b>${p.dispersion===360?'360° omni':p.dispersion+'°'}</b> (${p.dispersionNote})${est(p.dispersionEst)}<br>
+    ${p.maxSpl?`Max SPL: <b>${p.maxSpl} dB</b> @1m<br>`:''}
+    Taps / drive: ${p.taps.map(t=>t.label+(t.est?' (est.)':'')).join(' · ')}
+    <div class="spec-note">${p.notes||''}</div>`;
+}
+
+/* ---------- plan image handling ---------- */
+document.getElementById('btnUpload').onclick = ()=> document.getElementById('planFile').click();
+document.getElementById('planFile').addEventListener('change', e=>{
+  if(e.target.files[0]) loadPlanFile(e.target.files[0]);
+  e.target.value = '';
+});
+['dragover','dragenter'].forEach(ev=>{
+  dropHint.addEventListener(ev, e=>{ e.preventDefault(); dropHint.classList.add('dragover'); });
+  stage.addEventListener(ev, e=>e.preventDefault());
+});
+dropHint.addEventListener('dragleave', ()=>dropHint.classList.remove('dragover'));
+dropHint.addEventListener('drop', e=>{
+  e.preventDefault(); dropHint.classList.remove('dragover');
+  if(e.dataTransfer.files[0]) loadPlanFile(e.dataTransfer.files[0]);
+});
+stage.addEventListener('drop', e=>{
+  e.preventDefault();
+  if(e.dataTransfer.files[0]) loadPlanFile(e.dataTransfer.files[0]);
+});
+
+function loadPlanFile(file){
+  const isPdf = file.type==='application/pdf' || /\.pdf$/i.test(file.name);
+  if(isPdf){
+    renderPdfPlan(file).catch(err=>{
+      alert('Could not read that PDF: '+err.message+'\nTry exporting the plan as a PNG or JPG instead.');
+    });
+    return;
+  }
+  if(!file.type.startsWith('image/')) { alert('Please choose an image (JPG/PNG) or a PDF.'); return; }
+  const reader = new FileReader();
+  reader.onload = ()=> setPlanImage(reader.result, true);
+  reader.readAsDataURL(file);
+}
+
+async function renderPdfPlan(file){
+  if(!window.pdfjsLib) throw new Error('PDF support not loaded — check your internet connection.');
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({data: buf}).promise;
+  const page = await pdf.getPage(1); // first page = the plan
+  const base = page.getViewport({scale:1});
+  const targetW = 1800; // render crisp enough for calibration + heat map grid
+  const s = Math.min(4, Math.max(1, targetW / base.width));
+  const viewport = page.getViewport({scale:s});
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(viewport.width);
+  canvas.height = Math.round(viewport.height);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'white'; ctx.fillRect(0,0,canvas.width,canvas.height); // flatten any transparency
+  await page.render({canvasContext:ctx, viewport}).promise;
+  setPlanImage(canvas.toDataURL('image/jpeg', 0.9), true);
+}
+
+function setPlanImage(dataUrl, isNewPlan){
+  planDataUrl = dataUrl;
+  img.onload = ()=>{
+    if(isNewPlan){
+      scale = null; calibPts = []; points = [];
+      document.getElementById('calibStatus').textContent = 'New plan loaded — set the scale with two points and a known distance.';
+      document.getElementById('calibStatus').classList.remove('done');
+    }
+    stage.style.display = 'block';
+    dropHint.style.display = 'none';
+    sizeCanvases();
+    render();
+    autosave();
+  };
+  img.src = dataUrl;
+}
+
+function sizeCanvases(){
+  const w = img.naturalWidth, h = img.naturalHeight;
+  if(!w) return;
+  const avail = Math.max(600, Math.min(window.innerWidth - 400, 1400));
+  const displayW = Math.min(w, avail);
+  const ratio = displayW / w;
+  const displayH = h * ratio;
+  stage.style.width = displayW+'px';
+  stage.style.height = displayH+'px';
+  img.style.width = displayW+'px';
+  img.style.height = displayH+'px';
+  [heatCanvas, pointCanvas].forEach(c=>{
+    c.width = w; c.height = h;
+    c.style.width = displayW+'px';
+    c.style.height = displayH+'px';
+  });
+  stage.dataset.ratio = ratio;
+}
+window.addEventListener('resize', ()=>{ if(planDataUrl){ sizeCanvases(); render(); } });
+
+/* ---------- stage interaction: calibrate / place / drag ---------- */
+function naturalCoords(evt){
+  const rect = stage.getBoundingClientRect();
+  const ratio = parseFloat(stage.dataset.ratio);
+  return { x:(evt.clientX-rect.left)/ratio, y:(evt.clientY-rect.top)/ratio };
+}
+
+let dragIdx = -1, dragMoved = false;
+
+stage.addEventListener('mousedown', evt=>{
+  if(calibMode || placeMode || boundaryMode) return;
+  const {x,y} = naturalCoords(evt);
+  const ratio = parseFloat(stage.dataset.ratio);
+  const hitR = 12/ratio;
+  dragIdx = points.findIndex(pt=> Math.hypot(pt.x-x, pt.y-y) < hitR );
+  dragMoved = false;
+  if(dragIdx>=0) evt.preventDefault();
+});
+window.addEventListener('mousemove', evt=>{
+  if(dragIdx<0) return;
+  const {x,y} = naturalCoords(evt);
+  points[dragIdx].x = x; points[dragIdx].y = y;
+  dragMoved = true;
+  render(false);
+});
+window.addEventListener('mouseup', ()=>{
+  if(dragIdx>=0 && dragMoved){ buildPtList(); autosave(); }
+  dragIdx = -1;
+});
+
+stage.addEventListener('click', evt=>{
+  if(dragMoved){ dragMoved=false; return; }
+  const {x,y} = naturalCoords(evt);
+  if(boundaryMode){
+    boundaryDraft.push({x,y});
+    document.getElementById('btnBoundaryFinish').disabled = boundaryDraft.length<3;
+    drawPoints();
+    return;
+  }
+  if(calibMode){
+    calibPts.push({x,y});
+    drawPoints();
+    if(calibPts.length===2){
+      calibMode = false;
+      document.getElementById('calibInputRow').style.display = 'block';
+    }
+    return;
+  }
+  if(placeMode){
+    const p = getActiveProduct();
+    points.push({
+      x, y,
+      productId: p.id,
+      tapIndex: 0,
+      trimDb: 0,
+      dispersion: p.dispersion,
+      mount: p.mount,
+      aimDeg: 270
+    });
+    render();
+    autosave();
+  }
+});
+
+/* ---------- calibration ---------- */
+document.getElementById('btnCalib').onclick = ()=>{
+  if(!planDataUrl){ alert('Upload a site plan first.'); return; }
+  calibMode = true; calibPts = []; placeMode = false;
+  boundaryMode = false; boundaryDraft = [];
+  document.getElementById('boundaryFinishRow').style.display = 'none';
+  updatePlaceBtn();
+  document.getElementById('calibInputRow').style.display = 'none';
+  document.getElementById('calibStatus').textContent = 'Click point A, then point B on the plan.';
+  document.getElementById('calibStatus').classList.remove('done');
+};
+document.getElementById('btnCalibCancel').onclick = ()=>{
+  calibMode = false; calibPts = [];
+  document.getElementById('calibInputRow').style.display = 'none';
+  drawPoints();
+};
+document.getElementById('btnCalibConfirm').onclick = ()=>{
+  const dist = parseFloat(document.getElementById('calibDistance').value);
+  if(!dist || calibPts.length<2) return;
+  const pxDist = Math.hypot(calibPts[1].x-calibPts[0].x, calibPts[1].y-calibPts[0].y);
+  scale = dist / pxDist;
+  calibPts = [];
+  document.getElementById('calibInputRow').style.display = 'none';
+  document.getElementById('calibStatus').textContent = `Scale set: 1px ≈ ${scale.toFixed(4)} m (${pxDist.toFixed(0)}px = ${dist} m)`;
+  document.getElementById('calibStatus').classList.add('done');
+  render();
+  autosave();
+};
+
+/* ---------- placement controls ---------- */
+function updatePlaceBtn(){
+  const b = document.getElementById('btnPlace');
+  b.textContent = placeMode ? 'Click plan to add…' : 'Click to place';
+  b.classList.toggle('primary', placeMode);
+}
+document.getElementById('btnPlace').onclick = ()=>{
+  if(!planDataUrl){ alert('Upload a site plan first.'); return; }
+  placeMode = !placeMode; calibMode = false;
+  boundaryMode = false; boundaryDraft = [];
+  document.getElementById('boundaryFinishRow').style.display = 'none';
+  updatePlaceBtn();
+};
+
+document.getElementById('btnBoundary').onclick = ()=>{
+  if(!planDataUrl){ alert('Upload a site plan first.'); return; }
+  boundaryMode = true; boundaryDraft = [];
+  calibMode = false; placeMode = false;
+  updatePlaceBtn();
+  document.getElementById('boundaryFinishRow').style.display = 'block';
+  document.getElementById('btnBoundaryFinish').disabled = true;
+  drawPoints();
+};
+document.getElementById('btnBoundaryCancel').onclick = ()=>{
+  boundaryMode = false; boundaryDraft = [];
+  document.getElementById('boundaryFinishRow').style.display = 'none';
+  drawPoints();
+};
+document.getElementById('btnBoundaryFinish').onclick = ()=>{
+  if(boundaryDraft.length<3) return;
+  boundary = boundaryDraft.slice();
+  boundaryDraft = []; boundaryMode = false;
+  document.getElementById('boundaryFinishRow').style.display = 'none';
+  render(); autosave();
+};
+document.getElementById('btnBoundaryClear').onclick = ()=>{
+  boundary = []; boundaryDraft = []; boundaryMode = false;
+  document.getElementById('boundaryFinishRow').style.display = 'none';
+  document.getElementById('boundaryStatus').style.display = 'none';
+  render(); autosave();
+};
+document.getElementById('btnClearPts').onclick = ()=>{
+  if(points.length && !confirm('Remove all placed speakers?')) return;
+  points = []; render(); autosave();
+};
+document.getElementById('btnHeatOn').onclick = ()=>{heatOn=true; render();};
+document.getElementById('btnHeatOff').onclick = ()=>{heatOn=false; render();};
+document.getElementById('targetSpl').addEventListener('input', ()=>{ render(); autosave(); });
+document.getElementById('heatOpacity').addEventListener('input', ()=>render(false));
+document.getElementById('projectName').addEventListener('input', ()=>{
+  document.getElementById('stageBadge').textContent = document.getElementById('projectName').value || 'CAVD Outdoor Coverage Planner';
+  autosave();
+});
+
+/* ---------- per-speaker helpers ---------- */
+function speakerWatts(pt){
+  const p = getProduct(pt.productId);
+  const tap = p.taps[Math.min(pt.tapIndex, p.taps.length-1)];
+  return tap.watts;
+}
+function speakerTapLabel(pt){
+  const p = getProduct(pt.productId);
+  return p.taps[Math.min(pt.tapIndex, p.taps.length-1)].label;
+}
+function speakerSplAt1m(pt){
+  const p = getProduct(pt.productId);
+  return p.sens + 10*Math.log10(Math.max(speakerWatts(pt),0.001)) + pt.trimDb;
+}
+function reachToTarget(pt, target){
+  // distance (m) at which on-axis SPL falls to target
+  const d = Math.pow(10, (speakerSplAt1m(pt)-target)/20);
+  return d;
+}
+
+/* ---------- speaker list UI ---------- */
+function buildPtList(){
+  const wrap = document.getElementById('ptList');
+  wrap.innerHTML='';
+  if(points.length===0){
+    wrap.innerHTML = '<div style="color:var(--muted);font-size:12px;">No speakers placed yet.</div>';
+    return;
+  }
+  const target = parseFloat(document.getElementById('targetSpl').value) || 75;
+  points.forEach((pt,i)=>{
+    const prod = getProduct(pt.productId);
+    const row = document.createElement('div');
+    row.className='pt-row';
+
+    const top = document.createElement('div');
+    top.className='pt-row-top';
+    top.innerHTML = `<span class="pt-name"><span class="dot" style="background:${prod.color}"></span>${i+1}. ${prod.model}</span>`;
+    const btn = document.createElement('button');
+    btn.textContent='×';
+    btn.title='Remove';
+    btn.onclick = ()=>{ points.splice(i,1); render(); autosave(); };
+    top.appendChild(btn);
+    row.appendChild(top);
+
+    // tap selector
+    const tapSel = document.createElement('select');
+    prod.taps.forEach((t,ti)=>{
+      const o = document.createElement('option');
+      o.value = ti; o.textContent = t.label + (t.est?' (est.)':'');
+      if(ti===pt.tapIndex) o.selected = true;
+      tapSel.appendChild(o);
+    });
+    tapSel.onchange = ()=>{ pt.tapIndex = parseInt(tapSel.value); render(); autosave(); };
+    row.appendChild(tapSel);
+
+    // level trim
+    const trimRow = document.createElement('div');
+    trimRow.className='trim-row';
+    const trim = document.createElement('input');
+    trim.type='range'; trim.min='-18'; trim.max='6'; trim.step='1'; trim.value=pt.trimDb;
+    trim.title='Level trim (amp gain)';
+    const trimVal = document.createElement('span');
+    trimVal.className='trim-val';
+    trimVal.textContent = (pt.trimDb>0?'+':'')+pt.trimDb+' dB';
+    trim.oninput = ()=>{ pt.trimDb = parseInt(trim.value); trimVal.textContent=(pt.trimDb>0?'+':'')+pt.trimDb+' dB'; render(false); };
+    trim.onchange = ()=>{ buildPtList(); autosave(); };
+    trimRow.appendChild(trim); trimRow.appendChild(trimVal);
+    row.appendChild(trimRow);
+
+    // dispersion choice for omni products with a 180° option
+    const has180 = prod.mount==='omni' && /180/.test(prod.dispersionNote||'');
+    if(has180){
+      const dSel = document.createElement('select');
+      [['360','360° omni'],['180','180° (insert fitted)']].forEach(([v,l])=>{
+        const o=document.createElement('option'); o.value=v; o.textContent=l;
+        if(String(pt.dispersion)===v) o.selected=true;
+        dSel.appendChild(o);
+      });
+      dSel.onchange = ()=>{
+        pt.dispersion = parseInt(dSel.value);
+        pt.mount = pt.dispersion===360 ? 'omni' : 'directional';
+        render(); autosave();
+      };
+      row.appendChild(dSel);
+    }
+
+    // aim controls for directional
+    if(pt.mount==='directional'){
+      const aimRow = document.createElement('div');
+      aimRow.className='aim-row';
+      const ccwBtn = document.createElement('button');
+      ccwBtn.className='aim-nudge'; ccwBtn.textContent='↺15°';
+      ccwBtn.onclick = ()=>{ pt.aimDeg=(pt.aimDeg-15+360)%360; render(); autosave(); };
+      const slider = document.createElement('input');
+      slider.type='range'; slider.min='0'; slider.max='359'; slider.step='1'; slider.value=pt.aimDeg;
+      slider.oninput = e=>{ pt.aimDeg=parseFloat(e.target.value); render(false); };
+      slider.onchange = ()=>{ buildPtList(); autosave(); };
+      const cwBtn = document.createElement('button');
+      cwBtn.className='aim-nudge'; cwBtn.textContent='15°↻';
+      cwBtn.onclick = ()=>{ pt.aimDeg=(pt.aimDeg+15)%360; render(); autosave(); };
+      const val = document.createElement('span');
+      val.className='aim-val'; val.textContent = Math.round(pt.aimDeg)+'°';
+      aimRow.appendChild(ccwBtn); aimRow.appendChild(slider); aimRow.appendChild(cwBtn); aimRow.appendChild(val);
+      row.appendChild(aimRow);
+    }
+
+    const sub = document.createElement('div');
+    sub.className='pt-sub';
+    const reach = scale ? reachToTarget(pt, target) : null;
+    sub.textContent = `${speakerSplAt1m(pt).toFixed(1)} dB @1m` + (reach!==null ? ` · hits ${target} dB at ≈ ${reach.toFixed(1)} m` : '');
+    row.appendChild(sub);
+
+    wrap.appendChild(row);
+  });
+}
+
+/* ---------- boundary geometry ---------- */
+function pointInPolygon(x,y,poly){
+  let inside = false;
+  for(let i=0,j=poly.length-1; i<poly.length; j=i++){
+    const xi=poly[i].x, yi=poly[i].y, xj=poly[j].x, yj=poly[j].y;
+    const intersect = ((yi>y) !== (yj>y)) && (x < (xj-xi)*(y-yi)/(yj-yi)+xi);
+    if(intersect) inside = !inside;
+  }
+  return inside;
+}
+function drawBoundaryPath(ctx, poly, closed){
+  if(poly.length===0) return;
+  if(poly.length>=2){
+    ctx.beginPath();
+    ctx.moveTo(poly[0].x, poly[0].y);
+    for(let i=1;i<poly.length;i++) ctx.lineTo(poly[i].x, poly[i].y);
+    if(closed) ctx.closePath();
+    ctx.strokeStyle = '#8a1f6b';
+    ctx.lineWidth = 3;
+    ctx.setLineDash(closed ? [10,6] : [5,5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  poly.forEach(p=>{
+    ctx.beginPath(); ctx.arc(p.x,p.y,4,0,Math.PI*2);
+    ctx.fillStyle='#8a1f6b'; ctx.fill();
+    ctx.strokeStyle='white'; ctx.lineWidth=1.5; ctx.stroke();
+  });
+}
+function updateBoundaryStatus(){
+  const el = document.getElementById('boundaryStatus');
+  if(boundary.length<3 || boundarySpillPct===null){ el.style.display='none'; return; }
+  el.style.display = 'block';
+  let msg, cls;
+  if(boundarySpillPct>=50){ msg = `⚠ ${boundarySpillPct}% of at-target coverage falls outside the marked boundary — significant spill into neighbouring ground.`; cls='spill-bad'; }
+  else if(boundarySpillPct>=25){ msg = `${boundarySpillPct}% of at-target coverage falls outside the boundary — worth checking.`; cls='spill-warn'; }
+  else { msg = `${boundarySpillPct}% of at-target coverage falls outside the boundary.`; cls='spill-ok'; }
+  el.textContent = msg;
+  el.className = 'calib-status ' + cls;
+}
+
+/* ---------- drawing ---------- */
+function drawPoints(){
+  const ctx = pointCanvas.getContext('2d');
+  ctx.clearRect(0,0,pointCanvas.width,pointCanvas.height);
+  drawBoundaryPath(ctx, boundary.length ? boundary : boundaryDraft, boundary.length>0);
+  calibPts.forEach((c,i)=>{
+    ctx.beginPath(); ctx.arc(c.x,c.y,6,0,Math.PI*2);
+    ctx.fillStyle = '#c92e2e'; ctx.fill();
+    ctx.strokeStyle='white'; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle='#c92e2e'; ctx.font='bold 16px sans-serif';
+    ctx.fillText(i===0?'A':'B', c.x+8, c.y-8);
+  });
+  if(calibPts.length===2){
+    ctx.beginPath();
+    ctx.moveTo(calibPts[0].x, calibPts[0].y);
+    ctx.lineTo(calibPts[1].x, calibPts[1].y);
+    ctx.strokeStyle='#c92e2e'; ctx.lineWidth=2;
+    ctx.setLineDash([6,4]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  points.forEach((pt,i)=>{
+    const prod = getProduct(pt.productId);
+    if(pt.mount==='directional'){
+      const rad = 34;
+      const aimRad = pt.aimDeg * Math.PI/180;
+      const halfSpread = (pt.dispersion/2) * Math.PI/180;
+      ctx.beginPath();
+      ctx.moveTo(pt.x,pt.y);
+      ctx.lineTo(pt.x+rad*Math.cos(aimRad-halfSpread), pt.y+rad*Math.sin(aimRad-halfSpread));
+      ctx.moveTo(pt.x,pt.y);
+      ctx.lineTo(pt.x+rad*Math.cos(aimRad+halfSpread), pt.y+rad*Math.sin(aimRad+halfSpread));
+      ctx.strokeStyle = prod.color; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.5;
+      ctx.stroke(); ctx.globalAlpha = 1;
+      const ax = pt.x + rad*Math.cos(aimRad), ay = pt.y + rad*Math.sin(aimRad);
+      ctx.beginPath(); ctx.moveTo(pt.x,pt.y); ctx.lineTo(ax,ay);
+      ctx.strokeStyle = '#1a1f1c'; ctx.lineWidth = 2; ctx.stroke();
+      const headLen=7;
+      ctx.beginPath();
+      ctx.moveTo(ax,ay);
+      ctx.lineTo(ax-headLen*Math.cos(aimRad-0.4), ay-headLen*Math.sin(aimRad-0.4));
+      ctx.lineTo(ax-headLen*Math.cos(aimRad+0.4), ay-headLen*Math.sin(aimRad+0.4));
+      ctx.closePath(); ctx.fillStyle='#1a1f1c'; ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(pt.x,pt.y,9,0,Math.PI*2);
+    ctx.fillStyle = prod.color; ctx.fill();
+    ctx.strokeStyle='white'; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle='white'; ctx.font='bold 10px sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(String(i+1), pt.x, pt.y+0.5);
+    ctx.textAlign='start'; ctx.textBaseline='alphabetic';
+  });
+}
+
+/* ---------- SPL model (unchanged from validated original) ---------- */
+function computeSPLAt(x,y){
+  if(!scale) return null;
+  let totalPressureSq = 0;
+  points.forEach(pt=>{
+    const dx=(x-pt.x)*scale, dy=(y-pt.y)*scale;
+    let dist = Math.hypot(dx,dy);
+    if(dist<0.5) dist=0.5;
+    let spl = speakerSplAt1m(pt) - 20*Math.log10(dist);
+    if(pt.mount==='directional' && pt.dispersion < 359){
+      const angToPoint = Math.atan2(dy,dx) * 180/Math.PI;
+      let diff = Math.abs(((angToPoint - pt.aimDeg + 540) % 360) - 180);
+      const halfAngle = pt.dispersion/2;
+      if(diff > halfAngle){
+        const over = diff - halfAngle;
+        spl -= Math.min(over*0.4, 18);
+      }
+    }
+    totalPressureSq += Math.pow(10, spl/10);
+  });
+  if(totalPressureSq<=0) return -Infinity;
+  return 10*Math.log10(totalPressureSq);
+}
+
+function colorForDelta(delta){
+  const stops = [
+    [-15,[43,62,168]], [-8,[46,139,201]], [-2,[63,174,92]],
+    [0,[232,201,58]], [4,[232,121,42]], [10,[201,46,46]],
+  ];
+  let d = Math.max(-15, Math.min(10, delta));
+  for(let i=0;i<stops.length-1;i++){
+    const [d0,c0]=stops[i], [d1,c1]=stops[i+1];
+    if(d>=d0 && d<=d1){
+      const t=(d-d0)/(d1-d0);
+      return [
+        Math.round(c0[0]+(c1[0]-c0[0])*t),
+        Math.round(c0[1]+(c1[1]-c0[1])*t),
+        Math.round(c0[2]+(c1[2]-c0[2])*t),
+      ];
+    }
+  }
+  return stops[stops.length-1][1];
+}
+
+function render(rebuildList = true){
+  drawPoints();
+  if(rebuildList) buildPtList();
+  const ctx = heatCanvas.getContext('2d');
+  ctx.clearRect(0,0,heatCanvas.width,heatCanvas.height);
+  boundarySpillPct = null;
+  if(!heatOn || !scale || points.length===0){ updateBoundaryStatus(); return; }
+  const target = parseFloat(document.getElementById('targetSpl').value) || 75;
+  const alpha = parseInt(document.getElementById('heatOpacity').value) || 150;
+  const gridStep = Math.max(6, Math.round(heatCanvas.width/140));
+  const imgData = ctx.createImageData(heatCanvas.width, heatCanvas.height);
+  const hasBoundary = boundary.length>=3;
+  let atTargetIn=0, atTargetOut=0;
+  for(let gy=0; gy<heatCanvas.height; gy+=gridStep){
+    for(let gx=0; gx<heatCanvas.width; gx+=gridStep){
+      const spl = computeSPLAt(gx,gy);
+      if(spl===null || spl===-Infinity) continue;
+      const delta = spl-target;
+      const [r,g,b] = colorForDelta(delta);
+      for(let yy=0; yy<gridStep && gy+yy<heatCanvas.height; yy++){
+        for(let xx=0; xx<gridStep && gx+xx<heatCanvas.width; xx++){
+          const idx = ((gy+yy)*heatCanvas.width + (gx+xx))*4;
+          imgData.data[idx]=r; imgData.data[idx+1]=g;
+          imgData.data[idx+2]=b; imgData.data[idx+3]=alpha;
+        }
+      }
+      if(hasBoundary && delta>=0){
+        if(pointInPolygon(gx,gy,boundary)) atTargetIn++; else atTargetOut++;
+      }
+    }
+  }
+  ctx.putImageData(imgData,0,0);
+  if(hasBoundary){
+    const total = atTargetIn+atTargetOut;
+    boundarySpillPct = total>0 ? Math.round(100*atTargetOut/total) : 0;
+  }
+  updateBoundaryStatus();
+}
+
+/* ---------- project save / load ---------- */
+function projectState(){
+  return {
+    app:'CAVD Outdoor Coverage Planner', version:1,
+    name: document.getElementById('projectName').value || '',
+    savedAt: new Date().toISOString(),
+    targetSpl: parseFloat(document.getElementById('targetSpl').value) || 75,
+    scale, points, planImage: planDataUrl, boundary,
+  };
+}
+function applyProjectState(st){
+  document.getElementById('projectName').value = st.name || '';
+  document.getElementById('stageBadge').textContent = st.name || 'CAVD Outdoor Coverage Planner';
+  document.getElementById('targetSpl').value = st.targetSpl || 75;
+  scale = st.scale || null;
+  points = (st.points||[]).map(pt=> getProduct(pt.productId) ? pt : null).filter(Boolean);
+  boundary = st.boundary || [];
+  boundaryDraft = []; boundaryMode = false;
+  document.getElementById('boundaryFinishRow').style.display = 'none';
+  if(scale){
+    document.getElementById('calibStatus').textContent = `Scale loaded: 1px ≈ ${scale.toFixed(4)} m`;
+    document.getElementById('calibStatus').classList.add('done');
+  } else {
+    document.getElementById('calibStatus').textContent = 'Set the scale with two points and a known distance.';
+    document.getElementById('calibStatus').classList.remove('done');
+  }
+  if(st.planImage){
+    setPlanImage(st.planImage, false);
+  } else {
+    stage.style.display='none'; dropHint.style.display='flex';
+  }
+}
+
+document.getElementById('btnSave').onclick = ()=>{
+  if(!planDataUrl){ alert('Nothing to save yet — upload a site plan first.'); return; }
+  const st = projectState();
+  const name = (st.name || 'coverage-project').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_');
+  const blob = new Blob([JSON.stringify(st)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${name}.coverage.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+document.getElementById('btnLoad').onclick = ()=> document.getElementById('loadFile').click();
+document.getElementById('loadFile').addEventListener('change', e=>{
+  const f = e.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const st = JSON.parse(reader.result);
+      if(st.app!=='CAVD Outdoor Coverage Planner') throw new Error('Not a coverage project file');
+      applyProjectState(st);
+    }catch(err){ alert('Could not load project: '+err.message); }
+  };
+  reader.readAsText(f);
+  e.target.value='';
+});
+document.getElementById('btnNew').onclick = ()=>{
+  if(points.length && !confirm('Start a new project? Unsaved work will be lost.')) return;
+  planDataUrl=null; scale=null; points=[]; calibPts=[];
+  boundary=[]; boundaryDraft=[]; boundaryMode=false; boundarySpillPct=null;
+  document.getElementById('boundaryFinishRow').style.display='none';
+  document.getElementById('boundaryStatus').style.display='none';
+  document.getElementById('projectName').value='';
+  document.getElementById('stageBadge').textContent='CAVD Outdoor Coverage Planner';
+  stage.style.display='none'; dropHint.style.display='flex';
+  buildPtList();
+  try{ localStorage.removeItem('cavd_ocp_autosave'); }catch(e){}
+};
+
+/* ---------- autosave safety net ---------- */
+let autosaveTimer = null;
+function autosave(){
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(()=>{
+    try{ localStorage.setItem('cavd_ocp_autosave', JSON.stringify(projectState())); }
+    catch(e){ /* image too big for localStorage — file save still works */ }
+  }, 800);
+}
+(function checkRestore(){
+  let saved = null;
+  try{ saved = localStorage.getItem('cavd_ocp_autosave'); }catch(e){}
+  if(!saved) return;
+  const banner = document.getElementById('restoreBanner');
+  banner.style.display = 'block';
+  document.getElementById('btnRestore').onclick = ()=>{
+    try{ applyProjectState(JSON.parse(saved)); }catch(e){ alert('Restore failed.'); }
+    banner.style.display='none';
+  };
+  document.getElementById('btnDiscardRestore').onclick = ()=>{
+    try{ localStorage.removeItem('cavd_ocp_autosave'); }catch(e){}
+    banner.style.display='none';
+  };
+})();
+
+/* ---------- export: PNG ---------- */
+function compositeCanvas(){
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const headerH = Math.round(h*0.07)+30, footerH = Math.round(h*0.05)+56;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h + headerH + footerH;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'white'; ctx.fillRect(0,0,c.width,c.height);
+  // header
+  ctx.fillStyle = '#1a1f1c';
+  ctx.font = `bold ${Math.max(18, Math.round(w/45))}px sans-serif`;
+  ctx.fillText(document.getElementById('projectName').value || 'Outdoor Coverage Plan', 20, Math.round(headerH*0.45));
+  ctx.font = `${Math.max(11, Math.round(w/85))}px sans-serif`;
+  ctx.fillStyle = '#6b6a62';
+  const target = parseFloat(document.getElementById('targetSpl').value)||75;
+  ctx.fillText(`CAVD Outdoor Coverage Planner · Origin Acoustics · target ${target} dB · ${new Date().toLocaleDateString('en-GB')}`, 20, Math.round(headerH*0.8));
+  // plan + overlays
+  ctx.drawImage(img, 0, headerH);
+  ctx.drawImage(heatCanvas, 0, headerH);
+  ctx.drawImage(pointCanvas, 0, headerH);
+  // boundary (finished polygons only — drafts are an editing artifact, not for export)
+  if(boundary.length>=3){
+    ctx.save();
+    ctx.translate(0, headerH);
+    drawBoundaryPath(ctx, boundary, true);
+    ctx.restore();
+  }
+  // footer legend
+  const ly = h + headerH + 14;
+  const grad = ctx.createLinearGradient(20, 0, 320, 0);
+  [['#2b3ea8',0],['#2e8bc9',.2],['#3fae5c',.45],['#e8c93a',.6],['#e8792a',.8],['#c92e2e',1]].forEach(([col,stop])=>grad.addColorStop(stop,col));
+  ctx.fillStyle = grad; ctx.fillRect(20, ly, 300, 14);
+  ctx.strokeStyle='#1a1f1c'; ctx.strokeRect(20, ly, 300, 14);
+  ctx.fillStyle='#6b6a62'; ctx.font='11px sans-serif';
+  ctx.fillText('below target', 20, ly+28);
+  ctx.fillText('≈ target', 150, ly+28);
+  ctx.fillText('above target', 262, ly+28);
+  ctx.fillText('Free-field estimate — confirm final design with Origin/Ambisonic.', 340, ly+12);
+  if(boundary.length>=3 && boundarySpillPct!==null){
+    ctx.fillStyle = boundarySpillPct>=50 ? '#c92e2e' : '#6b6a62';
+    ctx.font = boundarySpillPct>=50 ? 'bold 11px sans-serif' : '11px sans-serif';
+    ctx.fillText(`Property boundary (magenta line): ${boundarySpillPct}% of at-target coverage falls outside it.`, 340, ly+28);
+  }
+  return c;
+}
+document.getElementById('btnExportPng').onclick = ()=>{
+  if(!planDataUrl){ alert('Upload a site plan first.'); return; }
+  const c = compositeCanvas();
+  const a = document.createElement('a');
+  const name = (document.getElementById('projectName').value || 'coverage-plan').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_');
+  a.download = `${name}.png`;
+  a.href = c.toDataURL('image/png');
+  a.click();
+};
+
+/* ---------- export: PDF report ---------- */
+document.getElementById('btnExportPdf').onclick = ()=>{
+  if(!planDataUrl){ alert('Upload a site plan first.'); return; }
+  if(!window.jspdf){ alert('PDF library not loaded (are you offline?). Use PNG export instead.'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const name = document.getElementById('projectName').value || 'Outdoor Coverage Plan';
+  const target = parseFloat(document.getElementById('targetSpl').value)||75;
+
+  // Page 1: plan + heat map
+  doc.setFont('helvetica','bold'); doc.setFontSize(16);
+  doc.text(name, 12, 14);
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(100);
+  doc.text(`CAVD Outdoor Coverage Planner · Origin Acoustics outdoor range · target ${target} dB · ${new Date().toLocaleDateString('en-GB')}`, 12, 20);
+  doc.setTextColor(0);
+  const c = compositeCanvas();
+  const imgRatio = c.height/c.width;
+  let iw = pageW - 24, ih = iw*imgRatio;
+  const maxH = pageH - 34;
+  if(ih > maxH){ ih = maxH; iw = ih/imgRatio; }
+  doc.addImage(c.toDataURL('image/jpeg', 0.85), 'JPEG', (pageW-iw)/2, 26, iw, ih);
+
+  // Page 2: speaker schedule
+  doc.addPage();
+  doc.setFont('helvetica','bold'); doc.setFontSize(14);
+  doc.text('Speaker schedule', 12, 14);
+
+  const body = points.map((pt,i)=>{
+    const p = getProduct(pt.productId);
+    return [
+      String(i+1), p.model, p.name, speakerTapLabel(pt),
+      (pt.trimDb>0?'+':'')+pt.trimDb+' dB',
+      pt.mount==='directional' ? Math.round(pt.aimDeg)+'°' : (pt.dispersion===360?'omni':pt.dispersion+'°'),
+      scale ? `${(pt.x*scale).toFixed(1)}, ${(pt.y*scale).toFixed(1)}` : '—',
+      `${speakerSplAt1m(pt).toFixed(1)} dB`
+    ];
+  });
+  doc.autoTable({
+    startY: 20,
+    head: [['#','Model','Product','Tap / drive','Trim','Aim','Position (m, from plan top-left)','SPL @1m']],
+    body,
+    styles:{fontSize:8.5, cellPadding:1.6},
+    headStyles:{fillColor:[63,107,79]},
+  });
+
+  // quantity summary
+  const counts = {};
+  points.forEach(pt=>{ const m=getProduct(pt.productId).model; counts[m]=(counts[m]||0)+1; });
+  const sumBody = Object.entries(counts).map(([m,q])=>[m, String(q)]);
+  let y = doc.lastAutoTable ? doc.lastAutoTable.finalY + 8 : 30;
+  doc.setFont('helvetica','bold'); doc.setFontSize(11);
+  doc.text('Quantity summary', 12, y);
+  doc.autoTable({
+    startY: y+3,
+    head:[['Model','Qty']],
+    body: sumBody,
+    styles:{fontSize:8.5, cellPadding:1.6},
+    headStyles:{fillColor:[63,107,79]},
+    tableWidth: 70,
+  });
+  y = doc.lastAutoTable.finalY + 10;
+  if(boundary.length>=3 && boundarySpillPct!==null){
+    doc.setFont('helvetica','bold'); doc.setFontSize(10);
+    doc.setTextColor(boundarySpillPct>=50 ? 200 : 0, boundarySpillPct>=50 ? 40 : 0, boundarySpillPct>=50 ? 40 : 0);
+    doc.text(`Property boundary check: ${boundarySpillPct}% of at-target coverage falls outside the marked boundary.`, 12, y);
+    doc.setTextColor(0);
+    y += 8;
+  }
+  doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(110);
+  doc.text('Free-field SPL model (inverse-square + directivity, power-summed). Indicative pre-sales estimate only —', 12, y);
+  doc.text('final system design should be validated through Origin Acoustics\' design service. Specs marked "est." are unpublished estimates.', 12, y+4);
+
+  const fname = (name||'coverage-plan').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_');
+  doc.save(`${fname}.pdf`);
+};
+
+/* ---------- init ---------- */
+buildProductList();
+buildSpecBox();
+buildPtList();
+</script>
+</body>
+</html>
